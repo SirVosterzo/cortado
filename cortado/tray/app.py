@@ -1,6 +1,7 @@
 """PySide6 system-tray client for org.cortado.Daemon."""
 from __future__ import annotations
 
+import datetime
 import sys
 
 from PySide6.QtCore import QCoreApplication
@@ -22,8 +23,10 @@ class Tray:
         self._iface = QDBusInterface(I.BUS_NAME, I.OBJECT_PATH, I.INTERFACE, self._bus)
         self._active = False
 
-        self._icon = QSystemTrayIcon(
-            QIcon.fromTheme("preferences-desktop-screensaver"))
+        base_icon = QIcon.fromTheme("preferences-desktop-screensaver")
+        self._icon_idle = base_icon
+        self._icon_active = QIcon.fromTheme("media-playback-start", base_icon)
+        self._icon = QSystemTrayIcon(self._icon_idle)
         self._status_action = QAction("…")
         self._status_action.setEnabled(False)
         self._build_menu()
@@ -70,7 +73,7 @@ class Tray:
         reply = self._iface.call("Start", mode, self._seconds(dur),
                                  self._inject_action.isChecked())
         args = reply.arguments()
-        if args and not args[0]:
+        if len(args) >= 2 and not args[0]:
             self._icon.showMessage("Cortado", f"Could not start: {args[1]}")
 
     def _on_activated(self, reason):
@@ -88,8 +91,10 @@ class Tray:
             return
         active, mode, method, _started, ends, reason = args
         self._active = bool(active)
+        self._icon.setIcon(self._icon_active if self._active else self._icon_idle)
         if active:
-            ends_txt = f" · ends_at {ends}" if ends else ""
+            ends_txt = (f" · until {datetime.datetime.fromtimestamp(ends):%H:%M}"
+                        if ends else "")
             self._status_action.setText(f"ON — {mode}/{method}{ends_txt}")
         else:
             self._status_action.setText(
