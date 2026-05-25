@@ -7,22 +7,26 @@ Keep your Linux computer active while you're away. Built for Wayland + KDE Plasm
 
 ```bash
 ./packaging/install.sh            # daemon + tray + CLI (no root)
-./packaging/install.sh --uinput   # also enable level-2 input injection (needs sudo once)
+./packaging/install.sh --uinput   # also enable real input injection (needs sudo once)
 ```
 
 ## Use
 
 ```bash
-cortado on                        # start with configured defaults
-cortado on --mode both --for 2h   # inhibit + simulate for two hours
-cortado on --mode sim --inject    # simulate, real uinput injection
+cortado on                        # keep awake (block sleep/lock/screensaver)
+cortado on --active               # also look active to apps (chat status, web timeouts)
+cortado on --active --for 2h      # ...for two hours, then auto-stop
 cortado status                    # show state
 cortado off                       # stop
 cortado config set battery_floor 15
 ```
 
-Modes: `inhibit` (block sleep/lock/screensaver), `sim` (fake presence — D-Bus idle
-reset, or real uinput injection with `--inject`), `both`.
+Two everyday choices:
+- **keep awake** (`cortado on`) — asks the system not to sleep, lock, dim, or screensave.
+- **keep awake & look active** (`cortado on --active`) — also fakes presence so app-level
+  idle detection (Teams/Slack "Away", in-browser timeouts) sees you as present. It picks
+  the strongest method available automatically: real uinput injection if `/dev/uinput` is
+  accessible (after `install.sh --uinput`), otherwise a no-root D-Bus idle reset.
 
 A session ends on: the duration timer, `cortado off`/tray Stop, low battery, or lid
 close. The stop reason is shown by `cortado status`.
@@ -31,8 +35,8 @@ close. The stop reason is shown by `cortado status`.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `default_mode` | `inhibit` | mode used when none is given |
-| `sim_method` | `dbus` | `dbus` \| `uinput` \| `auto` |
+| `default_mode` | `inhibit` | mode for a plain `cortado on` (`inhibit` \| `sim` \| `both`) |
+| `sim_method` | `auto` | how "look active" works: `auto` \| `dbus` \| `uinput` |
 | `sim_interval` | `30` | seconds between sim pulses |
 | `inject_key` | `KEY_F15` | uinput keypress |
 | `battery_floor` | `20` | stop below this % on battery (0 disables) |
@@ -46,26 +50,26 @@ Run these on the KDE/Wayland machine after `./packaging/install.sh`:
 # Daemon up?
 systemctl --user status cortadod.service       # active (running)
 
-# Inhibit really blocks idle actions:
-cortado on --mode inhibit
-cortado status                                 # ON  mode=inhibit
+# Keep awake blocks idle actions:
+cortado on
+cortado status                                 # ON  keep-awake
 cortado off
 
-# Sim level 1 (no root) resets idle:
-cortado on --mode sim --for 2m
-# observe screensaver/lock does not kick in for 2 minutes, then auto-stops
+# Keep awake & look active, time-boxed:
+cortado on --active --for 2m
+# screensaver/lock stays away for 2 minutes, then auto-stops
 cortado status                                 # off (last stop: duration)
 
-# Sim level 2 (after ./install.sh --uinput and re-login):
-cortado on --mode sim --inject
-# open a browser web app with an idle timeout; confirm it stays alive
-cortado off
+# Real injection (after ./install.sh --uinput and re-login):
+#   sim_method=auto uses uinput automatically; confirm an in-browser
+#   web-app idle timeout stays alive while 'cortado on --active' runs.
 
 # Guards:
 #  - unplug AC with battery below floor -> session stops (status: guard:battery)
 #  - close the lid -> session stops (status: guard:lid)
 
-# Tray: left-click toggles; menu shows mode/duration/inject/status; updates live.
+# Tray: left-click toggles; menu has "Keep awake" / "Keep awake & look active"
+#       with quick durations; status updates live.
 ```
 
 ## Development

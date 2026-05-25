@@ -51,3 +51,8 @@ def open_uinput() -> UInputDevice:
             "(packaging/99-cortado-uinput.rules) via './packaging/install.sh "
             "--uinput' and re-log.")
     return EvdevUInput()
+
+
+def uinput_available() -> bool:
+    """True if /dev/uinput is writable (level-2 injection is possible)."""
+    return os.access("/dev/uinput", os.W_OK)

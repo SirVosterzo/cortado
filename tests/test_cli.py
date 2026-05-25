@@ -2,13 +2,17 @@ from cortado.cli.main import build_parser, cmd_config
 from cortado.common import config
 
 
-def test_parser_handles_on_with_all_flags():
-    args = build_parser().parse_args(
-        ["on", "--mode", "sim", "--for", "2h", "--inject"])
+def test_parser_handles_on_with_active_and_duration():
+    args = build_parser().parse_args(["on", "--active", "--for", "2h"])
     assert args.cmd == "on"
-    assert args.mode == "sim"
+    assert args.active is True
     assert args.for_ == "2h"
-    assert args.inject is True
+
+
+def test_parser_on_defaults_to_not_active():
+    args = build_parser().parse_args(["on"])
+    assert args.active is False
+    assert args.for_ is None
 
 
 def test_parser_status_json_flag():
@@ -34,7 +38,7 @@ import types
 
 async def test_cmd_on_rejects_bad_duration_without_connecting(capsys):
     from cortado.cli.main import cmd_on
-    args = types.SimpleNamespace(for_="banana", mode="inhibit", inject=False)
+    args = types.SimpleNamespace(for_="banana", active=False)
     rc = await cmd_on(args)
     assert rc == 2
     assert "invalid --for" in capsys.readouterr().err

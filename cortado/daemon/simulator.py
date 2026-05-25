@@ -51,3 +51,17 @@ class UinputInjector(Simulator):
 
     async def close(self) -> None:
         self._device.close()
+
+
+def resolve_sim_method(sim_method: str, inject: bool, uinput_ok: bool) -> str:
+    """Decide the concrete simulate backend name: 'uinput' or 'dbus'.
+
+    - explicit inject, or sim_method 'uinput' -> 'uinput'
+    - sim_method 'auto' -> 'uinput' if uinput is accessible, else 'dbus'
+    - otherwise -> 'dbus'
+    """
+    if inject or sim_method == "uinput":
+        return "uinput"
+    if sim_method == "auto":
+        return "uinput" if uinput_ok else "dbus"
+    return "dbus"

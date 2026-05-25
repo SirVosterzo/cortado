@@ -9,7 +9,7 @@ import tomli_w
 
 DEFAULTS: dict = {
     "default_mode": "inhibit",   # inhibit | sim | both
-    "sim_method": "dbus",        # dbus | uinput | auto
+    "sim_method": "auto",        # dbus | uinput | auto
     "sim_interval": 30,          # seconds between sim pulses
     "inject_key": "KEY_F15",     # uinput level-2 keypress
     "battery_floor": 20,         # percent; 0 disables

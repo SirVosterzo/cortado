@@ -13,3 +13,9 @@ METHOD_DBUS = "dbus"
 METHOD_UINPUT = "uinput"
 METHOD_AUTO = "auto"
 SIM_METHODS = (METHOD_DBUS, METHOD_UINPUT, METHOD_AUTO)
+
+MODE_LABELS = {
+    MODE_INHIBIT: "keep-awake",
+    MODE_SIM: "active",
+    MODE_BOTH: "keep-awake + active",
+}
