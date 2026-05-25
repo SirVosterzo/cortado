@@ -40,6 +40,10 @@ Both are available and switchable at runtime; a session runs one mode at a time.
 The headless daemon (`cortadod`) never imports Qt, so it is runnable and testable
 without a GUI.
 
+All D-Bus and `/dev/uinput` access goes through thin injectable client abstractions
+(`common/dbus.py`, `common/uinput.py`) so every backend can be unit-tested with a fake,
+no live desktop required.
+
 ## 4. Architecture
 
 **Process model: user daemon + thin clients (Approach A).**
@@ -109,8 +113,13 @@ cortado/
     tray/
       __init__.py
       app.py           # PySide6 tray + QtDBus client
+    daemon/
+      platform.py      # runtime DE/init/session detection -> backend selection
     common/
       config.py        # TOML load/save, defaults
+      duration.py      # parse "90m" / "2h30m" / "18:00" -> seconds
+      dbus.py          # injectable D-Bus client abstraction (Live + Fake)
+      uinput.py        # injectable uinput device abstraction (Evdev + Fake)
       iface.py         # shared constants: bus name, object path, modes
   packaging/
     cortadod.service        # systemd --user
@@ -120,6 +129,33 @@ cortado/
   tests/
   docs/
 ```
+
+### 4.3 Portability strategy — portable-ready, KDE-first
+
+Cortado is built and validated for **KDE + Wayland + systemd** (the developer's machine),
+but structured so other backends drop in later without rework:
+
+- **Backend interfaces.** `inhibitor`, `simulator`, and `guards` are defined as small ABCs
+  / Protocols. The KDE/freedesktop implementations are written now; future backends
+  (logind-only inhibit, GNOME/XFCE idle reset, sysfs guards, wlroots idle-inhibit,
+  non-systemd packaging) are additional classes behind the same interfaces.
+- **Runtime detection.** `daemon/platform.py` inspects `XDG_CURRENT_DESKTOP`,
+  `XDG_SESSION_TYPE`, and systemd availability, then selects backends. For now it returns
+  the KDE/Wayland set; on an unrecognized environment it logs a clear warning and still
+  attempts the freedesktop-standard backends, so it degrades rather than crashes.
+- **Universal layer already present.** `UinputInjector` (kernel `/dev/uinput`) is
+  DE- and display-server-agnostic and works everywhere with the udev rule; it is the
+  portable fallback for simulate. Guards can later read sysfs for a no-D-Bus fallback.
+
+Portability matrix (what works where today vs. deferred):
+
+| Capability | KDE/Wayland (now) | Other mainstream (deferred backend) |
+|-----------|-------------------|-------------------------------------|
+| Inhibit (lock/idle/sleep) | ScreenSaver + PowerManagement | logind `Inhibit`, GNOME SessionManager |
+| Sim level 1 (idle reset) | ScreenSaver.SimulateUserActivity | GNOME/XFCE variants; wlroots idle-inhibit |
+| Sim level 2 (uinput) | works | works (universal) |
+| Battery/lid guards | UPower + logind | sysfs fallback |
+| Daemon packaging | systemd `--user` | OpenRC/runit units |
 
 ## 5. Behavior — modes
 
@@ -158,7 +194,9 @@ inhibit, applications covered by sim.
 The engine evaluates all active end conditions; the **first to trip** stops the session,
 releases every inhibitor lock, stops the simulate loop, and records a stop reason. The
 stop reason is surfaced via `GetStatus` and `StatusChanged` so a session that ends on its
-own is never a mystery.
+own is never a mystery. Guards are **polled** on a fixed interval (default 5s) rather than
+signal-subscribed — simpler, robust, and trivially testable, with a sysfs fallback path
+available later.
 
 - **Duration** — optional per-session timer (`--for`). Accepts `90m`, `2h`, `2h30m`, or an
   absolute time like `18:00`.
@@ -239,6 +277,8 @@ stop_on_lid_close = true
 
 - Auto-stop on user return (input-origin detection on Wayland).
 - Global hotkey control.
-- Non-KDE / X11 / GNOME-specific code paths (design stays freedesktop-standard where
-  possible, but KDE/Wayland is the only validated target).
+- **Implementing** non-KDE backends (GNOME/XFCE/wlroots idle reset, logind-only inhibit,
+  sysfs guards) and non-systemd packaging (OpenRC/runit). The interfaces and detection
+  seam for these are in scope (portable-ready); the concrete backends are deferred.
+  KDE/Wayland/systemd is the only validated target for v1.
 - Distro packaging (RPM/Flatpak) — install via script + pipx for now.
