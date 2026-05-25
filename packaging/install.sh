@@ -28,14 +28,21 @@ Exec=$HOME/.local/bin/cortadod
 SystemdService=cortadod.service
 EOF
 
-# 4. tray autostart
+# 4. tray autostart (%h is a systemd specifier, not a .desktop field code, so
+#    substitute the absolute home path when writing the autostart entry)
 mkdir -p "$HOME/.config/autostart"
-install -m644 "$HERE/cortado-tray.desktop" "$HOME/.config/autostart/cortado-tray.desktop"
+sed "s|%h|$HOME|g" "$HERE/cortado-tray.desktop" \
+  > "$HOME/.config/autostart/cortado-tray.desktop"
+chmod 644 "$HOME/.config/autostart/cortado-tray.desktop"
 
 # 5. optional uinput access for level-2 injection
 if [[ $WITH_UINPUT == 1 ]]; then
   # evdev compiles from sdist; needs python dev headers (e.g. sudo dnf install python3-devel)
-  pipx inject cortado "evdev>=1.6" 2>/dev/null || pip install --user "evdev>=1.6"
+  if command -v pipx >/dev/null 2>&1; then
+    pipx inject cortado "evdev>=1.6"
+  else
+    pip install --user "evdev>=1.6"
+  fi
   sudo install -m644 "$HERE/99-cortado-uinput.rules" /etc/udev/rules.d/99-cortado-uinput.rules
   sudo udevadm control --reload-rules
   sudo udevadm trigger
