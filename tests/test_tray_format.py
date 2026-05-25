@@ -1,4 +1,5 @@
-from cortado.tray.format import menu_time_text, icon_time_text
+from cortado.tray.format import menu_time_text, icon_time_text, PRESETS
+from cortado.common.duration import parse_duration
 
 
 def test_menu_time_text_unlimited():
@@ -23,3 +24,13 @@ def test_icon_time_text():
     assert icon_time_text(1000 + 2 * 3600, 1000) == "2h"
     assert icon_time_text(1000 + 30, 1000) == "1m"             # sub-minute -> 1m
     assert icon_time_text(900, 1000) == "1m"                   # past -> 1m
+
+
+def test_presets_parse_and_include_until_i_stop():
+    # every non-empty preset must parse to a positive duration
+    for _label, dur in PRESETS:
+        if dur:
+            assert parse_duration(dur) > 0
+    # exactly one "until I stop" entry, represented by an empty duration string
+    until = [label for label, dur in PRESETS if dur == ""]
+    assert until == ["until I stop"]

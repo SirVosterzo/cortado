@@ -7,15 +7,12 @@ import time
 from PySide6.QtCore import QCoreApplication, QObject, Qt, QTimer, SLOT, Slot
 from PySide6.QtDBus import QDBusConnection, QDBusInterface
 from PySide6.QtGui import QAction, QFont, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QSystemTrayIcon
 
 from cortado.common import iface as I
 from cortado.common.config import load_config
 from cortado.common.duration import parse_duration
-from cortado.tray.format import icon_time_text, menu_time_text
-
-_QUICK = [("30 min", "30m"), ("1 hour", "1h"), ("2 hours", "2h"),
-          ("until I stop", "")]
+from cortado.tray.format import PRESETS, icon_time_text, menu_time_text
 
 
 class Tray(QObject):
@@ -60,10 +57,15 @@ class Tray(QObject):
         menu.addAction(self._status_action)
         menu.addSeparator()
         menu.addAction(self._active_action)
-        menu.addSeparator()
-        for qlabel, dur in _QUICK:
-            act = menu.addAction(f"Start · {qlabel}")
+
+        start_menu = menu.addMenu("Start for")
+        for qlabel, dur in PRESETS:
+            act = start_menu.addAction(qlabel)
             act.triggered.connect(lambda _checked=False, d=dur: self._start_chosen(d))
+        start_menu.addSeparator()
+        custom = start_menu.addAction("Custom…")
+        custom.triggered.connect(lambda _checked=False: self._start_custom())
+
         menu.addSeparator()
         menu.addAction(self._stop_action)
         menu.addSeparator()
@@ -79,10 +81,22 @@ class Tray(QObject):
         return parse_duration(dur) if dur else 0
 
     def _start_chosen(self, dur: str):
-        self._start(self._selected_mode(), dur)
+        self._do_start(self._selected_mode(), self._seconds(dur))
 
-    def _start(self, mode: str, dur: str):
-        reply = self._iface.call("Start", mode, self._seconds(dur), False)
+    def _start_custom(self):
+        text, ok = QInputDialog.getText(
+            None, "Cortado", "Keep active for (e.g. 90m, 2h, 2h30m, 18:00):")
+        if not ok or not text.strip():
+            return
+        try:
+            secs = parse_duration(text.strip())
+        except ValueError as e:
+            self._tray.showMessage("Cortado", f"Invalid duration: {e}")
+            return
+        self._do_start(self._selected_mode(), secs)
+
+    def _do_start(self, mode: str, secs: int):
+        reply = self._iface.call("Start", mode, secs, False)
         args = reply.arguments()
         if len(args) >= 2 and not args[0]:
             self._tray.showMessage("Cortado", f"Could not start: {args[1]}")
@@ -92,7 +106,7 @@ class Tray(QObject):
             if self._active:
                 self._iface.call("Stop")
             else:
-                self._start(self._selected_mode(), "")
+                self._do_start(self._selected_mode(), 0)
 
     # ---- live display --------------------------------------------------
     @Slot()

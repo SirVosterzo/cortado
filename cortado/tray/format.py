@@ -28,3 +28,18 @@ def icon_time_text(ends_at: int, now: int) -> str:
     if secs >= 60:
         return f"{secs // 60}m"
     return "1m"
+
+
+# Quick-pick durations for the tray "Start for" submenu.
+# Each entry is (menu label, duration string for parse_duration; "" = until I stop).
+PRESETS = [
+    ("15 min", "15m"),
+    ("30 min", "30m"),
+    ("45 min", "45m"),
+    ("1 hour", "1h"),
+    ("2 hours", "2h"),
+    ("3 hours", "3h"),
+    ("4 hours", "4h"),
+    ("8 hours", "8h"),
+    ("until I stop", ""),
+]
