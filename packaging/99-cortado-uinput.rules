@@ -1,0 +1,2 @@
+# Grant the 'input' group read/write on /dev/uinput for Cortado level-2 injection.
+KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"

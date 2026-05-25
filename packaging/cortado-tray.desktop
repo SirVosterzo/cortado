@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Cortado Tray
+Comment=Keep the computer active while away
+Exec=%h/.local/bin/cortado-tray
+Icon=preferences-desktop-screensaver
+Terminal=false
+X-GNOME-Autostart-enabled=true
