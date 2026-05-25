@@ -42,9 +42,8 @@ class Tray(QObject):
         menu.addAction(self._status_action)
         menu.addSeparator()
 
-        for label, mode in (("Inhibit", I.MODE_INHIBIT),
-                            ("Simulate", I.MODE_SIM),
-                            ("Both", I.MODE_BOTH)):
+        for label, mode in (("Keep awake", I.MODE_INHIBIT),
+                            ("Keep awake & look active", I.MODE_BOTH)):
             sub = menu.addMenu(label)
             for qlabel, dur in _QUICK:
                 act = sub.addAction(qlabel)
@@ -52,11 +51,6 @@ class Tray(QObject):
                     lambda _checked=False, m=mode, d=dur: self._start(m, d))
 
         menu.addSeparator()
-        self._inject_action = QAction("Inject real input")
-        self._inject_action.setCheckable(True)
-        self._inject_action.setChecked(load_config()["sim_method"] == "uinput")
-        menu.addAction(self._inject_action)
-
         off = menu.addAction("Stop")
         off.triggered.connect(lambda: self._iface.call("Stop"))
         menu.addSeparator()
@@ -71,8 +65,7 @@ class Tray(QObject):
         return parse_duration(dur)
 
     def _start(self, mode: str, dur: str):
-        reply = self._iface.call("Start", mode, self._seconds(dur),
-                                 self._inject_action.isChecked())
+        reply = self._iface.call("Start", mode, self._seconds(dur), False)
         args = reply.arguments()
         if len(args) >= 2 and not args[0]:
             self._icon.showMessage("Cortado", f"Could not start: {args[1]}")
@@ -91,13 +84,14 @@ class Tray(QObject):
         if not args:
             self._status_action.setText("daemon unavailable")
             return
-        active, mode, method, _started, ends, reason = args
+        active, mode, _method, _started, ends, reason = args
         self._active = bool(active)
         self._icon.setIcon(self._icon_active if self._active else self._icon_idle)
         if active:
+            label = I.MODE_LABELS.get(mode, mode)
             ends_txt = (f" · until {datetime.datetime.fromtimestamp(ends):%H:%M}"
                         if ends else "")
-            self._status_action.setText(f"ON — {mode}/{method}{ends_txt}")
+            self._status_action.setText(f"ON — {label}{ends_txt}")
         else:
             self._status_action.setText(
                 f"off{f' (last: {reason})' if reason else ''}")
