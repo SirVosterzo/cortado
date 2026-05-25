@@ -27,3 +27,14 @@ def test_cmd_config_set_then_get(tmp_path, capsys, monkeypatch):
     get_args = build_parser().parse_args(["config", "get", "battery_floor"])
     cmd_config(get_args)
     assert capsys.readouterr().out.strip() == "35"
+
+
+import types
+
+
+async def test_cmd_on_rejects_bad_duration_without_connecting(capsys):
+    from cortado.cli.main import cmd_on
+    args = types.SimpleNamespace(for_="banana", mode="inhibit", inject=False)
+    rc = await cmd_on(args)
+    assert rc == 2
+    assert "invalid --for" in capsys.readouterr().err

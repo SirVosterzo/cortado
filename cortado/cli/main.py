@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import sys
 
@@ -36,20 +37,29 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+@contextlib.asynccontextmanager
 async def _interface():
+    """Connect to the session bus and yield the daemon interface, always
+    disconnecting afterwards (even if the call raises)."""
     from dbus_fast.aio import MessageBus
     bus = await MessageBus().connect()
-    introspection = await bus.introspect(I.BUS_NAME, I.OBJECT_PATH)
-    obj = bus.get_proxy_object(I.BUS_NAME, I.OBJECT_PATH, introspection)
-    return bus, obj.get_interface(I.INTERFACE)
+    try:
+        introspection = await bus.introspect(I.BUS_NAME, I.OBJECT_PATH)
+        obj = bus.get_proxy_object(I.BUS_NAME, I.OBJECT_PATH, introspection)
+        yield obj.get_interface(I.INTERFACE)
+    finally:
+        bus.disconnect()
 
 
 async def cmd_on(args) -> int:
-    duration = parse_duration(args.for_) if args.for_ else 0
+    try:
+        duration = parse_duration(args.for_) if args.for_ else 0
+    except ValueError as e:
+        print(f"cortado: invalid --for value: {e}", file=sys.stderr)
+        return 2
     mode = args.mode or load_config()["default_mode"]
-    bus, iface = await _interface()
-    ok, err = await iface.call_start(mode, duration, args.inject)
-    bus.disconnect()
+    async with _interface() as iface:
+        ok, err = await iface.call_start(mode, duration, args.inject)
     if not ok:
         print(f"cortado: {err}", file=sys.stderr)
         return 1
@@ -59,17 +69,15 @@ async def cmd_on(args) -> int:
 
 
 async def cmd_off(_args) -> int:
-    bus, iface = await _interface()
-    await iface.call_stop()
-    bus.disconnect()
+    async with _interface() as iface:
+        await iface.call_stop()
     print("cortado: off")
     return 0
 
 
 async def cmd_status(args) -> int:
-    bus, iface = await _interface()
-    active, mode, method, started, ends, reason = await iface.call_get_status()
-    bus.disconnect()
+    async with _interface() as iface:
+        active, mode, method, started, ends, reason = await iface.call_get_status()
     if args.json:
         print(json.dumps({"active": active, "mode": mode, "method": method,
                           "started_at": started, "ends_at": ends,
@@ -101,4 +109,10 @@ def main() -> None:
     if args.cmd == "config":
         sys.exit(cmd_config(args))
     handlers = {"on": cmd_on, "off": cmd_off, "status": cmd_status}
-    sys.exit(asyncio.run(handlers[args.cmd](args)))
+    try:
+        sys.exit(asyncio.run(handlers[args.cmd](args)))
+    except Exception as e:
+        print(f"cortado: could not reach the daemon ({e}). "
+              "Is cortadod running?  Try: systemctl --user start cortadod",
+              file=sys.stderr)
+        sys.exit(1)
