@@ -65,3 +65,27 @@ class FakeSimulator:
 
     async def close(self):
         self.closed = True
+
+
+# --- appended in Task 11 ---
+from cortado.daemon.engine import Status
+
+
+class FakeEngine:
+    def __init__(self, start_error: Exception | None = None):
+        self.status = Status()
+        self.started = None
+        self.stopped = None
+        self.on_status_changed = None
+        self._start_error = start_error
+
+    async def start(self, mode, duration_secs, inject):
+        if self._start_error:
+            raise self._start_error
+        self.started = (mode, duration_secs, inject)
+        self.status = Status(active=True, mode=mode, method="dbus",
+                             started_at=1, ends_at=duration_secs and 1 + duration_secs)
+
+    async def stop(self, reason):
+        self.stopped = reason
+        self.status = Status(active=False, last_stop_reason=reason)
