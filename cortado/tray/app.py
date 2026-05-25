@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime
 import sys
 
-from PySide6.QtCore import QCoreApplication
+from PySide6.QtCore import QCoreApplication, QObject, SLOT, Slot
 from PySide6.QtDBus import QDBusConnection, QDBusInterface
 from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
@@ -17,8 +17,9 @@ _QUICK = [("30 min", "30m"), ("1 hour", "1h"), ("2 hours", "2h"),
           ("Until I stop", "")]
 
 
-class Tray:
+class Tray(QObject):
     def __init__(self):
+        super().__init__()
         self._bus = QDBusConnection.sessionBus()
         self._iface = QDBusInterface(I.BUS_NAME, I.OBJECT_PATH, I.INTERFACE, self._bus)
         self._active = False
@@ -31,7 +32,7 @@ class Tray:
         self._status_action.setEnabled(False)
         self._build_menu()
         self._bus.connect(I.BUS_NAME, I.OBJECT_PATH, I.INTERFACE,
-                          "StatusChanged", self._refresh)
+                          "StatusChanged", self, SLOT("_refresh()"))
         self._icon.activated.connect(self._on_activated)
         self._refresh()
         self._icon.show()
@@ -83,6 +84,7 @@ class Tray:
             else:
                 self._start(load_config()["default_mode"], "")
 
+    @Slot()
     def _refresh(self, *_):
         reply = self._iface.call("GetStatus")
         args = reply.arguments()
