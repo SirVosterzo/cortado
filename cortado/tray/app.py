@@ -6,13 +6,25 @@ import time
 
 from PySide6.QtCore import QCoreApplication, QObject, Qt, QTimer, SLOT, Slot
 from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
-from PySide6.QtGui import QAction, QFont, QFontMetrics, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QAction, QFont, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QSystemTrayIcon
 
 from cortado.common import iface as I
 from cortado.common.config import load_config
 from cortado.common.duration import parse_duration
 from cortado.tray.format import PRESETS, icon_time_text, menu_time_text
+
+
+class StayOpenMenu(QMenu):
+    """A QMenu that stays open when a checkable action is clicked, so toggles
+    like 'Also look active' can be flipped without dismissing the menu."""
+
+    def mouseReleaseEvent(self, event):
+        action = self.activeAction()
+        if action is not None and action.isCheckable() and action.isEnabled():
+            action.trigger()  # toggle the checkbox but keep the menu open
+            return
+        super().mouseReleaseEvent(event)
 
 
 class Tray(QObject):
@@ -53,7 +65,7 @@ class Tray(QObject):
 
     # ---- menu ----------------------------------------------------------
     def _build_menu(self):
-        menu = QMenu()
+        menu = StayOpenMenu()
         menu.addAction(self._status_action)
         menu.addSeparator()
         menu.addAction(self._active_action)
@@ -161,13 +173,7 @@ class Tray(QObject):
         painter.setPen(QApplication.palette().windowText().color())
         font = QFont()
         font.setBold(True)
-        px = int(size * 0.62)
-        font.setPixelSize(px)
-        # shrink to fit the icon width so wider text (e.g. "1h30m") never clips
-        max_w = size * 0.92
-        while px > 8 and QFontMetrics(font).horizontalAdvance(text) > max_w:
-            px -= 2
-            font.setPixelSize(px)
+        font.setPixelSize(int(size * (0.62 if len(text) <= 2 else 0.42)))
         painter.setFont(font)
         painter.drawText(pix.rect(), Qt.AlignmentFlag.AlignCenter, text)
         painter.end()

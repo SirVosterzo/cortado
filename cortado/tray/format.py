@@ -19,17 +19,14 @@ def menu_time_text(ends_at: int, now: int) -> str:
 
 
 def icon_time_text(ends_at: int, now: int) -> str:
-    """Compact remaining time for the tray icon: '45m' / '1h30m' / '2h' / '∞'."""
+    """Compact remaining time for the tray icon: '45m' / '1h' / '∞'."""
     if ends_at == 0:
         return "∞"
     secs = max(0, ends_at - now)
-    h, m = divmod(secs // 60, 60)
-    if h and m:
-        return f"{h}h{m}m"
-    if h:
-        return f"{h}h"
-    if m:
-        return f"{m}m"
+    if secs >= 3600:
+        return f"{secs // 3600}h"
+    if secs >= 60:
+        return f"{secs // 60}m"
     return "1m"
 
 
