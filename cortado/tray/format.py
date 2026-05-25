@@ -1,0 +1,30 @@
+"""Pure remaining-time formatting helpers for the tray (no Qt imports)."""
+from __future__ import annotations
+
+
+def menu_time_text(ends_at: int, now: int) -> str:
+    """Human 'time left' string for the menu status line."""
+    if ends_at == 0:
+        return "until I stop"
+    secs = max(0, ends_at - now)
+    if secs < 60:
+        return "<1m left"
+    total_min = secs // 60
+    h, m = divmod(total_min, 60)
+    if h and m:
+        return f"{h}h {m}m left"
+    if h:
+        return f"{h}h left"
+    return f"{m}m left"
+
+
+def icon_time_text(ends_at: int, now: int) -> str:
+    """Compact remaining time for the tray icon: '45m' / '1h' / '∞'."""
+    if ends_at == 0:
+        return "∞"
+    secs = max(0, ends_at - now)
+    if secs >= 3600:
+        return f"{secs // 3600}h"
+    if secs >= 60:
+        return f"{secs // 60}m"
+    return "1m"
