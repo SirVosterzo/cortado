@@ -37,3 +37,31 @@ class FakeUInput(UInputDevice):
 
     def close(self):
         self.closed = True
+
+
+# --- appended in Task 10 ---
+
+class FakeInhibitor:
+    def __init__(self):
+        self.acquired = False
+        self.released = False
+
+    async def acquire(self):
+        self.acquired = True
+
+    async def release(self):
+        self.released = True
+
+
+class FakeSimulator:
+    method = "fake"
+
+    def __init__(self):
+        self.pulses = 0
+        self.closed = False
+
+    async def pulse(self):
+        self.pulses += 1
+
+    async def close(self):
+        self.closed = True
