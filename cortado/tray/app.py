@@ -15,6 +15,18 @@ from cortado.common.duration import parse_duration
 from cortado.tray.format import PRESETS, icon_time_text, menu_time_text
 
 
+class StayOpenMenu(QMenu):
+    """A QMenu that stays open when a checkable action is clicked, so toggles
+    like 'Also look active' can be flipped without dismissing the menu."""
+
+    def mouseReleaseEvent(self, event):
+        action = self.activeAction()
+        if action is not None and action.isCheckable() and action.isEnabled():
+            action.trigger()  # toggle the checkbox but keep the menu open
+            return
+        super().mouseReleaseEvent(event)
+
+
 class Tray(QObject):
     def __init__(self):
         super().__init__()
@@ -53,7 +65,7 @@ class Tray(QObject):
 
     # ---- menu ----------------------------------------------------------
     def _build_menu(self):
-        menu = QMenu()
+        menu = StayOpenMenu()
         menu.addAction(self._status_action)
         menu.addSeparator()
         menu.addAction(self._active_action)
