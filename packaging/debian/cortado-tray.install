@@ -1,0 +1,3 @@
+usr/bin/cortado-tray
+usr/lib/python3/dist-packages/cortado/tray
+packaging/cortado-tray.desktop    etc/xdg/autostart/

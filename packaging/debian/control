@@ -1,0 +1,34 @@
+Source: cortado
+Section: utils
+Priority: optional
+Maintainer: Claudio Lavacca <lavacca.c@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               dh-python,
+               pybuild-plugin-pyproject,
+               python3-all,
+               python3-hatchling
+Standards-Version: 4.6.2
+Homepage: https://github.com/claudio-lavacca/cortado
+Rules-Requires-Root: no
+
+Package: cortado
+Architecture: all
+Depends: ${python3:Depends}, ${misc:Depends},
+         python3-dbus-fast,
+         python3-tomli-w
+Recommends: python3-evdev
+Description: keep your Linux computer active while you're away
+ Cortado holds sleep/idle/lock inhibitor locks and can optionally simulate
+ user presence so application-level idle detection also sees activity.
+ .
+ This package provides the cortado CLI and the headless cortadod user daemon
+ (no Qt dependency).
+
+Package: cortado-tray
+Architecture: all
+Depends: ${python3:Depends}, ${misc:Depends},
+         cortado (= ${binary:Version}),
+         python3-pyside6
+Description: system tray frontend for Cortado
+ Qt system tray for Cortado. A thin client of the cortadod D-Bus API;
+ requires the cortado package and a running cortadod --user service.

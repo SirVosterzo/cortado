@@ -1,0 +1,9 @@
+usr/bin/cortado
+usr/bin/cortadod
+usr/lib/python3/dist-packages/cortado/__init__.py
+usr/lib/python3/dist-packages/cortado/cli
+usr/lib/python3/dist-packages/cortado/common
+usr/lib/python3/dist-packages/cortado/daemon
+usr/lib/python3/dist-packages/cortado-*.dist-info
+packaging/cortadod.service        usr/lib/systemd/user/
+packaging/99-cortado-uinput.rules usr/lib/udev/rules.d/

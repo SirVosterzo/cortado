@@ -1,0 +1,5 @@
+cortado (0.1.0-1) unstable; urgency=medium
+
+  * Initial packaging: cortado (CLI + daemon) and cortado-tray subpackages.
+
+ -- Claudio Lavacca <lavacca.c@gmail.com>  Mon, 25 May 2026 00:00:00 +0000

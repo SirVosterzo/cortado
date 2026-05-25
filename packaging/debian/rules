@@ -1,0 +1,17 @@
+#!/usr/bin/make -f
+# Two binary packages (cortado, cortado-tray) from one pyproject source.
+# With >1 binary package, dh_auto_install stages into debian/tmp and the
+# debian/*.install files route files into each package.
+
+%:
+	dh $@ --with python3 --buildsystem=pybuild
+
+# Rewrite the per-user ~/.local/bin paths (correct for pipx) to /usr/bin in the
+# STAGED copies only, leaving the committed source tree pristine so the
+# 3.0 (quilt) source format stays clean.
+override_dh_install:
+	dh_install
+	sed -i 's|%h/.local/bin/cortadod|/usr/bin/cortadod|' \
+	    debian/cortado/usr/lib/systemd/user/cortadod.service
+	sed -i 's|%h/.local/bin/cortado-tray|/usr/bin/cortado-tray|' \
+	    debian/cortado-tray/etc/xdg/autostart/cortado-tray.desktop
