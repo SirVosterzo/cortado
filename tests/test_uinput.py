@@ -18,3 +18,10 @@ def test_open_uinput_raises_helpful_error_when_not_writable(monkeypatch):
     with pytest.raises(PermissionError) as exc:
         uinput.open_uinput()
     assert "udev rule" in str(exc.value)
+
+
+def test_uinput_available_reflects_os_access(monkeypatch):
+    monkeypatch.setattr(uinput.os, "access", lambda path, mode: True)
+    assert uinput.uinput_available() is True
+    monkeypatch.setattr(uinput.os, "access", lambda path, mode: False)
+    assert uinput.uinput_available() is False
