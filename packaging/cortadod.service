@@ -1,0 +1,12 @@
+[Unit]
+Description=Cortado daemon — keeps the computer active while you're away
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/cortadod
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
