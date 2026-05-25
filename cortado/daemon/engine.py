@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from cortado.common import iface as I
+from cortado.daemon.guards import Guard
 
 
 @dataclass
@@ -21,7 +22,7 @@ class Status:
 
 class Engine:
     def __init__(self, *, inhibitor, make_simulator: Callable[[bool], object],
-                 guards: list, sim_interval: int = 30, guard_interval: int = 5,
+                 guards: list[Guard], sim_interval: int = 30, guard_interval: int = 5,
                  sleep=asyncio.sleep, clock: Callable[[], float] = time.time,
                  on_status_changed: Callable[[Status], None] | None = None):
         self._inhibitor = inhibitor
@@ -76,28 +77,29 @@ class Engine:
                 await t
             except asyncio.CancelledError:
                 pass
-        self._tasks = [t for t in self._tasks if t is current]
+        self._tasks = []
 
-        was_active = self.status.active
+        if not self.status.active:
+            return  # already stopped; nothing changed, don't emit
+
         if self.status.mode in (I.MODE_INHIBIT, I.MODE_BOTH):
             await self._inhibitor.release()
         if self._simulator is not None:
             await self._simulator.close()
             self._simulator = None
 
-        reason_out = reason if was_active else self.status.last_stop_reason
-        self.status = Status(active=False, last_stop_reason=reason_out)
+        self.status = Status(active=False, last_stop_reason=reason)
         self._emit()
 
     # ---- loops & helpers ------------------------------------------------
     def _spawn_loops(self, duration_secs: int) -> None:
         if self._simulator is not None:
-            self._tasks.append(asyncio.ensure_future(self._sim_loop()))
+            self._tasks.append(asyncio.create_task(self._sim_loop()))
         if self._guards:
-            self._tasks.append(asyncio.ensure_future(self._guard_loop()))
+            self._tasks.append(asyncio.create_task(self._guard_loop()))
         if duration_secs:
             self._tasks.append(
-                asyncio.ensure_future(self._duration_timer(duration_secs)))
+                asyncio.create_task(self._duration_timer(duration_secs)))
 
     async def _sim_loop(self) -> None:
         while True:

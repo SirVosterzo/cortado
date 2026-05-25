@@ -98,3 +98,40 @@ async def test_start_failure_releases_inhibitor():
         await eng.start("both", 0, True)
     assert inh.released is True
     assert eng.status.active is False
+
+
+async def test_stop_clears_tasks_list():
+    eng = _engine(simulator=FakeSimulator())
+    await eng.start("sim", 0, False)
+    assert eng._tasks  # a sim loop task was spawned
+    await eng.stop("manual")
+    assert eng._tasks == []
+
+
+async def test_stop_when_already_inactive_does_not_emit():
+    events = []
+    eng = _engine()
+    eng.on_status_changed = lambda s: events.append(s)
+    await eng.stop("manual")  # engine starts inactive -> no-op
+    assert events == []
+    assert eng.status.active is False
+
+
+async def test_guard_triggered_stop_leaves_no_stale_tasks():
+    class Trip(Guard):
+        name = "lid"
+        async def should_stop(self):
+            return True
+
+    eng = _engine(guards=[Trip()])
+    eng._guard_interval = 0
+    eng._sleep = lambda _s: asyncio.sleep(0)  # let the guard loop run promptly
+    await eng.start("inhibit", 0, False)      # spawns the guard loop
+    # yield until the guard loop trips and calls stop()
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if not eng.status.active:
+            break
+    assert eng.status.active is False
+    assert eng.status.last_stop_reason == "guard:lid"
+    assert eng._tasks == []
