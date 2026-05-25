@@ -19,11 +19,10 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     on = sub.add_parser("on", help="start a keep-alive session")
-    on.add_argument("--mode", choices=I.MODES, default=None)
+    on.add_argument("--active", action="store_true",
+                    help="also look active to apps (defeats away-status / web timeouts)")
     on.add_argument("--for", dest="for_", metavar="DURATION",
                     help="e.g. 90m, 2h, 2h30m, or 18:00")
-    on.add_argument("--inject", action="store_true",
-                    help="use real uinput injection (level 2)")
 
     sub.add_parser("off", help="stop the active session")
 
@@ -58,14 +57,14 @@ async def cmd_on(args) -> int:
     except ValueError as e:
         print(f"cortado: invalid --for value: {e}", file=sys.stderr)
         return 2
-    mode = args.mode or load_config()["default_mode"]
+    mode = I.MODE_BOTH if args.active else load_config()["default_mode"]
     async with _interface() as iface:
-        ok, err = await iface.call_start(mode, duration, args.inject)
+        ok, err = await iface.call_start(mode, duration, False)
     if not ok:
         print(f"cortado: {err}", file=sys.stderr)
         return 1
     suffix = f" for {args.for_}" if args.for_ else ""
-    print(f"cortado: on ({mode}{suffix})")
+    print(f"cortado: on ({I.MODE_LABELS.get(mode, mode)}{suffix})")
     return 0
 
 
@@ -84,10 +83,10 @@ async def cmd_status(args) -> int:
                           "started_at": started, "ends_at": ends,
                           "last_stop_reason": reason}))
     elif active:
-        method_txt = f" ({method})" if method else ""
+        label = I.MODE_LABELS.get(mode, mode)
         ends_txt = (f" until {datetime.datetime.fromtimestamp(ends):%H:%M}"
                     if ends else "")
-        print(f"cortado: ON  mode={mode}{method_txt}{ends_txt}")
+        print(f"cortado: ON  {label}{ends_txt}")
     else:
         tail = f" (last stop: {reason})" if reason else ""
         print(f"cortado: off{tail}")
