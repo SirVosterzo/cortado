@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import datetime
 import json
 import sys
 
@@ -83,8 +84,10 @@ async def cmd_status(args) -> int:
                           "started_at": started, "ends_at": ends,
                           "last_stop_reason": reason}))
     elif active:
-        ends_txt = f", ends_at={ends}" if ends else ""
-        print(f"cortado: ON  mode={mode} method={method}{ends_txt}")
+        method_txt = f" ({method})" if method else ""
+        ends_txt = (f" until {datetime.datetime.fromtimestamp(ends):%H:%M}"
+                    if ends else "")
+        print(f"cortado: ON  mode={mode}{method_txt}{ends_txt}")
     else:
         tail = f" (last stop: {reason})" if reason else ""
         print(f"cortado: off{tail}")
