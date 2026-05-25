@@ -5,7 +5,7 @@ import sys
 import time
 
 from PySide6.QtCore import QCoreApplication, QObject, Qt, QTimer, SLOT, Slot
-from PySide6.QtDBus import QDBusConnection, QDBusInterface
+from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
 from PySide6.QtGui import QAction, QFont, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QSystemTrayIcon
 
@@ -97,6 +97,9 @@ class Tray(QObject):
 
     def _do_start(self, mode: str, secs: int):
         reply = self._iface.call("Start", mode, secs, False)
+        if reply.type() == QDBusMessage.MessageType.ErrorMessage:
+            self._tray.showMessage("Cortado", f"Could not start: {reply.errorMessage()}")
+            return
         args = reply.arguments()
         if len(args) >= 2 and not args[0]:
             self._tray.showMessage("Cortado", f"Could not start: {args[1]}")

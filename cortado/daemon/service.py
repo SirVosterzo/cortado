@@ -24,7 +24,7 @@ class CortadoService(ServiceInterface):
     # ---- plain logic (unit-tested directly) -----------------------------
     async def _start(self, mode, duration_secs, inject) -> list:
         try:
-            await self._engine.start(mode, duration_secs, inject)
+            await self._engine.start(mode, max(0, duration_secs), inject)
             return [True, ""]
         except Exception as e:
             return [False, str(e)]
@@ -40,7 +40,10 @@ class CortadoService(ServiceInterface):
 
     # ---- D-Bus surface (dbus-fast dispatches to these) ------------------
     @method()
-    async def Start(self, mode: "s", duration_secs: "u", inject: "b") -> "bs":
+    async def Start(self, mode: "s", duration_secs: "i", inject: "b") -> "bs":
+        # 'i' (int32), not 'u': QtDBus and other toolkits marshal a plain int
+        # as int32, so a uint32 signature would reject their calls. Negative
+        # values are clamped to 0 in _start.
         return await self._start(mode, duration_secs, inject)
 
     @method()
